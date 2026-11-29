@@ -21,6 +21,8 @@ html {
   color: var(--ink);
   font-family: var(--sans);
   overflow-x: clip;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 body {
@@ -29,6 +31,13 @@ body {
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
 }
 
 /* Container & architectural layout grid */
@@ -44,10 +53,11 @@ header.site-hd {
   position: sticky;
   top: 0;
   z-index: 30;
+  border: 0;
   border-bottom: 1px solid var(--line);
+  outline: none;
   background: rgba(9, 10, 13, 0.86);
   backdrop-filter: blur(14px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
 }
 
 .hd {
@@ -1108,9 +1118,48 @@ footer.site-ft a:hover {
   text-decoration: underline;
 }
 
+@keyframes work-cursor-orb-fade {
+  from {
+    opacity: 0.34;
+    transform: translate(-50%, -50%) scale(0.65);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 7px)) scale(1.6);
+  }
+}
+
+.work-cursor-orb {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(226, 248, 239, 0.82) 0%,
+    rgba(46, 229, 157, 0.44) 36%,
+    rgba(46, 229, 157, 0) 78%
+  );
+  box-shadow: 0 0 9px rgba(46, 229, 157, 0.32);
+  animation: work-cursor-orb-fade 500ms ease-out forwards;
+}
+
+@keyframes work-cursor-orb-fade-reduced {
+  from {
+    opacity: 0.34;
+    transform: translate(-50%, -50%);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .work-cursor-orb {
+    animation-name: work-cursor-orb-fade-reduced;
   }
   .tilt-3d-shell,
   .st,

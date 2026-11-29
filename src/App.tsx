@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { SpatialSoundscapeEngine } from "./audio/soundscape";
 import {
   About,
@@ -14,16 +22,19 @@ import {
 } from "./components/PortfolioRooms";
 import { FloorPlan3D } from "./components/FloorPlan3D";
 import { SpatialDock } from "./components/SpatialDock";
-import {
-  SpatialUniverseCanvas,
-  type SpatialUniverseState,
-} from "./components/SpatialUniverseCanvas";
+import type { SpatialUniverseState } from "./components/SpatialUniverseCanvas";
 import {
   computeCameraRigState,
   computeScrollPercentage,
   getAdjacentRoomId,
   type ScrollSectionId,
 } from "./spatial/choreography";
+
+const SpatialUniverseCanvas = lazy(() =>
+  import("./components/SpatialUniverseCanvas").then((module) => ({
+    default: module.SpatialUniverseCanvas,
+  })),
+);
 
 const ROOM_NAMES: Record<string, string> = {
   r1: "01 INDEX",
@@ -56,6 +67,7 @@ export default function App() {
   const [floorPlanOpen, setFloorPlanOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
+  const lastRenderedScrollProgress = useRef(0);
   const [externalAiRequest, setExternalAiRequest] = useState<{
     prompt: string;
     nonce: number;
@@ -84,7 +96,10 @@ export default function App() {
       const doc = document.documentElement;
       const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
       const next = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-      setScrollProgress(next);
+      if (Math.abs(next - lastRenderedScrollProgress.current) >= 0.0015) {
+        lastRenderedScrollProgress.current = next;
+        setScrollProgress(next);
+      }
     };
 
     const onScroll = () => {
@@ -284,11 +299,13 @@ export default function App() {
       data-shader-room={activeRoom}
       data-scroll-progress={scrollProgress.toFixed(2)}
     >
-      <SpatialUniverseCanvas
-        spatialState={spatialState}
-        onSelectFloor={handleSelectFloor}
-        onSelectRoom={handleSelectRoom}
-      />
+      <Suspense fallback={null}>
+        <SpatialUniverseCanvas
+          spatialState={spatialState}
+          onSelectFloor={handleSelectFloor}
+          onSelectRoom={handleSelectRoom}
+        />
+      </Suspense>
 
       {/* Subtle readability gradient scrim between WebGL backdrop and foreground editorial text */}
       <div

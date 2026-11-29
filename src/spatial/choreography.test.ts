@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   FLOOR_PLAN_ZONES,
   computeAmbientLightTargets,
+  computeAtmosphereProfile,
   computeBloomTargets,
   computeCameraRigState,
   computeDustParallax,
@@ -15,6 +16,7 @@ import {
   computePointerTilt,
   computeRoomShaderProfile,
   computeScrollParticleDynamics,
+  computeWindParticleDynamics,
   computeScrollPercentage,
   computeViewportRigScale,
   getAdjacentRoomId,
@@ -125,6 +127,26 @@ test("computeAmbientLightTargets contrasts lit and nocturne modes", () => {
   assert.equal(nocturne.ambientIntensity, 0);
 });
 
+test("computeAtmosphereProfile follows local dawn, day, dusk, and night periods", () => {
+  const night = computeAtmosphereProfile(2);
+  const dawn = computeAtmosphereProfile(6.5);
+  const day = computeAtmosphereProfile(12);
+  const dusk = computeAtmosphereProfile(18.5);
+
+  assert.equal(night.phase, "night");
+  assert.equal(dawn.phase, "dawn");
+  assert.equal(day.phase, "day");
+  assert.equal(dusk.phase, "dusk");
+  assert.ok(night.ambientMultiplier < dawn.ambientMultiplier);
+  assert.ok(dawn.ambientMultiplier < day.ambientMultiplier);
+  assert.notEqual(night.backgroundColor, day.backgroundColor);
+  assert.ok(
+    computeAmbientLightTargets(true, night.ambientMultiplier).ambientIntensity <
+      computeAmbientLightTargets(true, day.ambientMultiplier).ambientIntensity,
+  );
+  assert.equal(computeAmbientLightTargets(false, day.ambientMultiplier).ambientIntensity, 0);
+});
+
 test("computeScrollParticleDynamics spikes on scroll and decays when idle", () => {
   const burst = computeScrollParticleDynamics(0.04, 0, 0.016);
   assert.ok(burst.energy > 0.7);
@@ -134,6 +156,24 @@ test("computeScrollParticleDynamics spikes on scroll and decays when idle", () =
   const decayed = computeScrollParticleDynamics(0, burst.energy, 0.25);
   assert.ok(decayed.energy < burst.energy);
   assert.ok(decayed.radialSpread < burst.radialSpread);
+});
+
+test("computeWindParticleDynamics only bursts on rapid travel across distant rooms", () => {
+  const distantRapid = computeWindParticleDynamics(0.4, 3, 0.2, 0, 0.016);
+  assert.equal(distantRapid.triggered, true);
+  assert.equal(distantRapid.direction, 1);
+  assert.ok(distantRapid.energy > 0.4);
+
+  const adjacentRapid = computeWindParticleDynamics(0.4, 1, 0.2, 0, 0.016);
+  assert.equal(adjacentRapid.triggered, false);
+  assert.equal(adjacentRapid.energy, 0);
+
+  const distantSlow = computeWindParticleDynamics(0.4, 3, 1.2, 0, 0.016);
+  assert.equal(distantSlow.triggered, false);
+  assert.equal(distantSlow.energy, 0);
+
+  const fading = computeWindParticleDynamics(0, 0, 1, distantRapid.energy, 0.2);
+  assert.ok(fading.energy < distantRapid.energy);
 });
 
 test("computeBloomTargets responds to toggle, ambient mode, and scroll energy", () => {

@@ -4,6 +4,7 @@ import {
   computeFloorPlanLayout,
   computeRoomShaderProfile,
   projectFloorPlanPoint3D,
+  ROOM_ORDER,
   type ScrollSectionId,
 } from "../spatial/choreography";
 
@@ -97,8 +98,36 @@ export function FloorPlan3D({
       })
       .filter((c): c is NonNullable<typeof c> => c !== null);
 
-    return { gridLines, zones, corridors };
+    const trajectoryPoints = ROOM_ORDER.flatMap((id) => {
+      const room = byId.get(id);
+      return room ? [{ x: room.basePt.x, y: room.basePt.y }] : [];
+    });
+    const trajectoryPath = trajectoryPoints
+      .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+      .join(" ");
+
+    return { gridLines, zones, corridors, trajectoryPoints, trajectoryPath };
   }, [layout, yawDeg, pitchDeg]);
+
+  const trajectoryMarker = useMemo(() => {
+    const points = projected.trajectoryPoints;
+    if (points.length < 2) return points[0] ?? { x: 260, y: 160 };
+
+    const progress = Math.min(1, Math.max(0, scrollProgress));
+    const segmentPosition = progress * (points.length - 1);
+    const segmentIndex = Math.min(
+      points.length - 2,
+      Math.floor(segmentPosition),
+    );
+    const segmentProgress = segmentPosition - segmentIndex;
+    const from = points[segmentIndex];
+    const to = points[segmentIndex + 1];
+
+    return {
+      x: from.x + (to.x - from.x) * segmentProgress,
+      y: from.y + (to.y - from.y) * segmentProgress,
+    };
+  }, [projected.trajectoryPoints, scrollProgress]);
 
   const isDrawer = variant === "drawer";
 
@@ -194,6 +223,30 @@ export function FloorPlan3D({
               ))}
             </g>
 
+            <g
+              data-testid="floor-plan-trajectory-path"
+              aria-label="Scroll trajectory through rooms 01 to 08"
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              pointerEvents="none"
+            >
+              <path
+                d={projected.trajectoryPath}
+                stroke="rgba(46, 229, 157, 0.16)"
+                strokeWidth="4"
+              />
+              <path
+                d={projected.trajectoryPath}
+                pathLength={100}
+                stroke="#2ee59d"
+                strokeWidth="1.8"
+                strokeDasharray="100 100"
+                strokeDashoffset={100 - Math.min(1, Math.max(0, scrollProgress)) * 100}
+                opacity="0.9"
+              />
+            </g>
+
             {/* 3D Zone Pads, Elevation Masts, and Level Nodes */}
             {projected.zones.map(({ zone, corners, basePt, topPt }) => {
               const isFocus = zone.active || hoveredId === zone.id;
@@ -233,6 +286,28 @@ export function FloorPlan3D({
                 </g>
               );
             })}
+
+            <g
+              data-testid="floor-plan-trajectory-position"
+              aria-hidden="true"
+              pointerEvents="none"
+            >
+              <circle
+                cx={trajectoryMarker.x}
+                cy={trajectoryMarker.y}
+                r="5"
+                fill="#2ee59d"
+                fillOpacity="0.2"
+              />
+              <circle
+                cx={trajectoryMarker.x}
+                cy={trajectoryMarker.y}
+                r="2.4"
+                fill="#e2f8ef"
+                stroke="#2ee59d"
+                strokeWidth="1.2"
+              />
+            </g>
           </svg>
 
           {/* Interactive Native Button Nodes Positioned at 3D Projected Coordinates */}

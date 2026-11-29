@@ -1,4 +1,11 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { ArrowDown, Cpu, Send, Sparkles, Trash2 } from "lucide-react";
 import {
   AI_QUICK_PROMPTS,
@@ -663,9 +670,41 @@ export function Work({ viewportIndex, onViewportChange, tiltEnabled }: WorkProps
   const [label, width, dims] = VIEWPORTS[viewportIndex];
   const [streamProgress, setStreamProgress] = useState(72);
   const [selectedNote, setSelectedNote] = useState(0);
+  const [cursorTrail, setCursorTrail] = useState<
+    Array<{ id: number; x: number; y: number }>
+  >([]);
+  const cursorTrailId = useRef(0);
+  const lastCursorTrailPoint = useRef<{ x: number; y: number; time: number } | null>(
+    null,
+  );
+
+  const handleWorkPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "touch") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const now = performance.now();
+    const previous = lastCursorTrailPoint.current;
+    if (
+      previous &&
+      (now - previous.time < 28 || Math.hypot(x - previous.x, y - previous.y) < 6)
+    ) {
+      return;
+    }
+
+    lastCursorTrailPoint.current = { x, y, time: now };
+    const id = ++cursorTrailId.current;
+    setCursorTrail((current) => [...current.slice(-23), { id, x, y }]);
+  };
 
   return (
-    <section id="r4">
+    <section
+      id="r4"
+      onPointerMove={handleWorkPointerMove}
+      onPointerLeave={() => {
+        lastCursorTrailPoint.current = null;
+      }}
+    >
       <div className="w">
         <div className="top bb">
           <h2 className="h1">SELECTED WORK</h2>
@@ -873,6 +912,24 @@ export function Work({ viewportIndex, onViewportChange, tiltEnabled }: WorkProps
             </Tilt3DCard>
           </div>
         </article>
+      </div>
+      <div
+        data-testid="work-cursor-trail"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+      >
+        {cursorTrail.map(({ id, x, y }) => (
+          <span
+            key={id}
+            className="work-cursor-orb absolute"
+            style={{ left: x, top: y }}
+            onAnimationEnd={() =>
+              setCursorTrail((current) =>
+                current.filter((particle) => particle.id !== id),
+              )
+            }
+          />
+        ))}
       </div>
     </section>
   );

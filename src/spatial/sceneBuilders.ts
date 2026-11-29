@@ -77,6 +77,10 @@ export interface SpatialSceneRig {
   scrollParticleMat: THREE.PointsMaterial;
   scrollParticleBasePos: Float32Array;
   scrollParticlePhase: Float32Array;
+  windParticles: THREE.Points;
+  windParticleMat: THREE.PointsMaterial;
+  windParticleBasePos: Float32Array;
+  windParticlePhase: Float32Array;
   starInstances: THREE.InstancedMesh;
   roomHorizonMesh: THREE.Mesh;
   roomHorizonUniforms: RoomHorizonUniforms;
@@ -853,6 +857,65 @@ export function buildSpatialScene(
   scrollParticles.frustumCulled = false;
   root.add(scrollParticles);
 
+  // 8c. SUBTLE ROOM-TRANSITION WIND PARTICLES
+  const windCount = 112;
+  const windParticlePositions = new Float32Array(windCount * 3);
+  const windParticleBasePos = new Float32Array(windCount * 3);
+  const windParticlePhase = new Float32Array(windCount);
+  const windParticleColors = new Float32Array(windCount * 3);
+  const windColor = new THREE.Color();
+
+  for (let i = 0; i < windCount; i++) {
+    const phase = i * 2.399963;
+    const x = ((i * 37) % windCount) / windCount * 18 - 9;
+    const y = Math.sin(phase * 0.73) * 3.8;
+    const z = Math.cos(phase * 1.17) * 5.2;
+    const idx = i * 3;
+
+    windParticleBasePos[idx] = x;
+    windParticleBasePos[idx + 1] = y;
+    windParticleBasePos[idx + 2] = z;
+    windParticlePositions[idx] = x;
+    windParticlePositions[idx + 1] = y;
+    windParticlePositions[idx + 2] = z;
+    windParticlePhase[i] = phase;
+
+    if (i % 4 === 0) windColor.setHex(0x2ee59d);
+    else if (i % 4 === 1) windColor.setHex(0xa78bfa);
+    else windColor.setHex(0xe2f8ef);
+    windParticleColors[idx] = windColor.r;
+    windParticleColors[idx + 1] = windColor.g;
+    windParticleColors[idx + 2] = windColor.b;
+  }
+
+  const windParticleGeo = track(new THREE.BufferGeometry());
+  windParticleGeo.setAttribute(
+    "position",
+    new THREE.BufferAttribute(windParticlePositions, 3),
+  );
+  windParticleGeo.setAttribute(
+    "color",
+    new THREE.BufferAttribute(windParticleColors, 3),
+  );
+
+  const windParticleMat = track(
+    new THREE.PointsMaterial({
+      size: 0.055,
+      map: textures.dustSprite,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      vertexColors: true,
+      sizeAttenuation: true,
+    }),
+  );
+
+  const windParticles = new THREE.Points(windParticleGeo, windParticleMat);
+  windParticles.frustumCulled = false;
+  windParticles.visible = false;
+  root.add(windParticles);
+
   // ------------------------------------------------------------------
   // 9. INSTANCED SPATIAL FIELD (> 80 geometric nodes)
   // ------------------------------------------------------------------
@@ -928,6 +991,10 @@ export function buildSpatialScene(
     scrollParticleMat,
     scrollParticleBasePos,
     scrollParticlePhase,
+    windParticles,
+    windParticleMat,
+    windParticleBasePos,
+    windParticlePhase,
     starInstances,
     roomHorizonMesh,
     roomHorizonUniforms,

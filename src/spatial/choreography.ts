@@ -328,12 +328,103 @@ export interface AmbientLightTargets {
   exposure: number;
 }
 
-export function computeAmbientLightTargets(ambientEnabled: boolean): AmbientLightTargets {
-  if (ambientEnabled) {
+export type AtmospherePhase = "dawn" | "day" | "dusk" | "night";
+
+export interface AtmosphereProfile {
+  phase: AtmospherePhase;
+  ambientMultiplier: number;
+  backgroundColor: number;
+}
+
+interface AtmosphereKeyframe {
+  ambientMultiplier: number;
+  backgroundColor: number;
+}
+
+const NIGHT_ATMOSPHERE: AtmosphereKeyframe = {
+  ambientMultiplier: 0.48,
+  backgroundColor: 0x080a12,
+};
+const DAWN_ATMOSPHERE: AtmosphereKeyframe = {
+  ambientMultiplier: 0.72,
+  backgroundColor: 0x1a141c,
+};
+const DAY_ATMOSPHERE: AtmosphereKeyframe = {
+  ambientMultiplier: 1,
+  backgroundColor: 0x090a0d,
+};
+const DUSK_ATMOSPHERE: AtmosphereKeyframe = {
+  ambientMultiplier: 0.68,
+  backgroundColor: 0x1b1218,
+};
+
+function interpolateHexColor(from: number, to: number, progress: number): number {
+  const t = clamp(progress, 0, 1);
+  const r = Math.round(((from >> 16) & 0xff) * (1 - t) + ((to >> 16) & 0xff) * t);
+  const g = Math.round(((from >> 8) & 0xff) * (1 - t) + ((to >> 8) & 0xff) * t);
+  const b = Math.round((from & 0xff) * (1 - t) + (to & 0xff) * t);
+  return (r << 16) | (g << 8) | b;
+}
+
+function interpolateAtmosphere(
+  from: AtmosphereKeyframe,
+  to: AtmosphereKeyframe,
+  progress: number,
+): Omit<AtmosphereProfile, "phase"> {
+  const t = clamp(progress, 0, 1);
+  return {
+    ambientMultiplier:
+      from.ambientMultiplier * (1 - t) + to.ambientMultiplier * t,
+    backgroundColor: interpolateHexColor(
+      from.backgroundColor,
+      to.backgroundColor,
+      t,
+    ),
+  };
+}
+
+export function computeAtmosphereProfile(localHour: number): AtmosphereProfile {
+  const hour = ((localHour % 24) + 24) % 24;
+  if (hour < 5 || hour >= 20) {
+    return { phase: "night", ...NIGHT_ATMOSPHERE };
+  }
+  if (hour < 6) {
     return {
-      ambientIntensity: 0.72,
-      hemiIntensity: 1.45,
-      envIntensity: 1.0,
+      phase: "dawn",
+      ...interpolateAtmosphere(NIGHT_ATMOSPHERE, DAWN_ATMOSPHERE, hour - 5),
+    };
+  }
+  if (hour < 8) {
+    return {
+      phase: "dawn",
+      ...interpolateAtmosphere(DAWN_ATMOSPHERE, DAY_ATMOSPHERE, (hour - 6) / 2),
+    };
+  }
+  if (hour < 17) {
+    return { phase: "day", ...DAY_ATMOSPHERE };
+  }
+  if (hour < 18.5) {
+    return {
+      phase: "dusk",
+      ...interpolateAtmosphere(DAY_ATMOSPHERE, DUSK_ATMOSPHERE, (hour - 17) / 1.5),
+    };
+  }
+  return {
+    phase: "dusk",
+    ...interpolateAtmosphere(DUSK_ATMOSPHERE, NIGHT_ATMOSPHERE, (hour - 18.5) / 1.5),
+  };
+}
+
+export function computeAmbientLightTargets(
+  ambientEnabled: boolean,
+  atmosphereMultiplier = 1,
+): AmbientLightTargets {
+  if (ambientEnabled) {
+    const multiplier = clamp(atmosphereMultiplier, 0, 1);
+    return {
+      ambientIntensity: 0.72 * multiplier,
+      hemiIntensity: 1.45 * multiplier,
+      envIntensity: 1.0 * multiplier,
       keyIntensity: 3.0,
       rimIntensity: 1.45,
       exposure: 1.14,
@@ -373,6 +464,41 @@ export function computeScrollParticleDynamics(
     swirlSpeed: 0.25 + energy * 2.4,
     pointSize: 0.11 + energy * 0.14,
     opacity: 0.26 + energy * 0.72,
+  };
+}
+
+export interface WindParticleDynamics {
+  energy: number;
+  direction: number;
+  pointSize: number;
+  opacity: number;
+  triggered: boolean;
+}
+
+export function computeWindParticleDynamics(
+  scrollDelta: number,
+  roomDistance: number,
+  elapsedSec: number,
+  currentEnergy: number,
+  deltaSec: number,
+): WindParticleDynamics {
+  const dt = clamp(deltaSec, 0.001, 0.25);
+  const speed = Math.abs(scrollDelta) / Math.max(0.001, elapsedSec);
+  const triggered = roomDistance >= 2 && speed >= 0.55;
+  const impulse = triggered
+    ? clamp(0.42 + Math.min(roomDistance - 2, 4) * 0.08 + Math.min(speed, 2) * 0.08, 0, 0.9)
+    : 0;
+  const energy = Math.max(
+    clamp(currentEnergy, 0, 1) * Math.exp(-2.8 * dt),
+    impulse,
+  );
+
+  return {
+    energy,
+    direction: Math.sign(scrollDelta),
+    pointSize: 0.055 + energy * 0.09,
+    opacity: energy * 0.28,
+    triggered,
   };
 }
 

@@ -7,6 +7,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import {
   computeAmbientLightTargets,
+  computeAtmosphereProfile,
   computeBloomTargets,
   computeCameraRigState,
   computeDustParallax,
@@ -16,7 +17,9 @@ import {
   computeMultiPlaneParallax,
   computeRoomShaderProfile,
   computeScrollParticleDynamics,
+  computeWindParticleDynamics,
   computeViewportRigScale,
+  ROOM_ORDER,
   type ScrollSectionId,
 } from "../spatial/choreography";
 import { createProceduralTextures } from "../spatial/proceduralTextures";
@@ -68,6 +71,11 @@ function detectSoftwareGl(): boolean {
   }
 }
 
+function getLocalHour(): number {
+  const now = new Date();
+  return now.getHours() + now.getMinutes() / 60;
+}
+
 export function SpatialUniverseCanvas({
   spatialState,
   onSelectFloor,
@@ -95,7 +103,7 @@ export function SpatialUniverseCanvas({
         antialias: !isSoftwareGl,
         powerPreference: "high-performance",
         alpha: false,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
       });
     } catch {
       setContextLost(true);
@@ -105,8 +113,13 @@ export function SpatialUniverseCanvas({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
+    const isLowPowerDevice =
+      (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
+      window.matchMedia("(max-width: 700px)").matches;
     renderer.setPixelRatio(
-      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+      isSoftwareGl
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, isLowPowerDevice ? 1.25 : 1.5),
     );
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -129,8 +142,12 @@ export function SpatialUniverseCanvas({
     canvas.addEventListener("webglcontextrestored", handleContextRestored);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090a0d);
-    scene.fog = new THREE.FogExp2(0x090a0d, 0.022);
+    let atmosphereProfile = computeAtmosphereProfile(getLocalHour());
+    let lastAtmosphereUpdate = performance.now();
+    const backgroundColor = new THREE.Color(atmosphereProfile.backgroundColor);
+    const targetBackgroundColor = backgroundColor.clone();
+    scene.background = backgroundColor;
+    scene.fog = new THREE.FogExp2(backgroundColor, 0.022);
 
     const camera = new THREE.PerspectiveCamera(
       44,
@@ -159,8 +176,8 @@ export function SpatialUniverseCanvas({
     keyLight.position.set(8, 12, 7);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.mapSize.width = 512;
+      keyLight.shadow.mapSize.height = 512;
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 32;
       keyLight.shadow.camera.left = -7;
@@ -269,6 +286,8 @@ export function SpatialUniverseCanvas({
       if (composer && bloomPass) {
         composer.setSize(w, h);
         bloomPass.resolution.set(w, h);
+      }
+      if (composer && bloomPass && stateRef.current.bloomEnabled) {
         composer.render();
       } else {
         renderer.render(scene, camera);
@@ -312,12 +331,21 @@ export function SpatialUniverseCanvas({
     let lastResetNonce = stateRef.current.cameraResetNonce;
     let orbitPhase = 0;
     let lastWireframe = false;
+    let lastTime = performance.now();
     let prevScrollProgress = stateRef.current.scrollProgress;
     let scrollEnergy = 0;
     let scrollSwirlAngle = 0;
+    let previousWindRoomIndex = ROOM_ORDER.findIndex(
+      (roomId) => roomId === stateRef.current.activeRoom,
+    );
+    let windOriginRoomIndex = previousWindRoomIndex;
+    let windOriginProgress = stateRef.current.scrollProgress;
+    let windOriginTime = lastTime;
+    let windEnergy = 0;
+    let windDirection = 1;
+    let windTravel = 0;
     let disposed = false;
     let frameId = 0;
-    let lastTime = performance.now();
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -351,6 +379,19 @@ export function SpatialUniverseCanvas({
       lastTime = now;
 
       const s = stateRef.current;
+
+      if (now - lastAtmosphereUpdate >= 60_000) {
+        atmosphereProfile = computeAtmosphereProfile(getLocalHour());
+        targetBackgroundColor.setHex(atmosphereProfile.backgroundColor);
+        lastAtmosphereUpdate = now;
+      }
+      backgroundColor.lerp(
+        targetBackgroundColor,
+        Math.min(1, delta * 0.65),
+      );
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.copy(backgroundColor);
+      }
 
       if (s.cameraResetNonce !== lastResetNonce) {
         lastResetNonce = s.cameraResetNonce;
@@ -635,7 +676,10 @@ export function SpatialUniverseCanvas({
       }
 
       // Ambient light toggle smooth damping
-      const lightTargets = computeAmbientLightTargets(s.ambientLightEnabled);
+      const lightTargets = computeAmbientLightTargets(
+        s.ambientLightEnabled,
+        atmosphereProfile.ambientMultiplier,
+      );
       ambientLight.intensity = THREE.MathUtils.damp(
         ambientLight.intensity,
         lightTargets.ambientIntensity,
@@ -675,6 +719,65 @@ export function SpatialUniverseCanvas({
 
       // Scroll-triggered helical particle burst (in-place BufferAttribute update, zero GC)
       const scrollDelta = s.scrollProgress - prevScrollProgress;
+      const currentWindRoomIndex = ROOM_ORDER.findIndex(
+        (roomId) => roomId === s.activeRoom,
+      );
+      if (now - windOriginTime > 700) {
+        windOriginRoomIndex = previousWindRoomIndex;
+        windOriginProgress = prevScrollProgress;
+        windOriginTime = now;
+      }
+      if (currentWindRoomIndex >= 0) {
+        const windDynamics = computeWindParticleDynamics(
+          s.scrollProgress - windOriginProgress,
+          Math.abs(currentWindRoomIndex - windOriginRoomIndex),
+          (now - windOriginTime) / 1000,
+          windEnergy,
+          delta,
+        );
+        windEnergy = windDynamics.energy;
+        if (windDynamics.triggered) {
+          windDirection = windDynamics.direction;
+          windOriginRoomIndex = currentWindRoomIndex;
+          windOriginProgress = s.scrollProgress;
+          windOriginTime = now;
+        }
+        previousWindRoomIndex = currentWindRoomIndex;
+
+        rig.windParticles.visible = windEnergy > 0.015;
+        rig.windParticleMat.size = THREE.MathUtils.damp(
+          rig.windParticleMat.size,
+          windDynamics.pointSize,
+          7.0,
+          delta,
+        );
+        rig.windParticleMat.opacity = THREE.MathUtils.damp(
+          rig.windParticleMat.opacity,
+          windDynamics.opacity,
+          7.0,
+          delta,
+        );
+        if (windEnergy > 0.015) {
+          windTravel += delta * (2.8 + windEnergy * 7) * windDirection;
+          const windAttr = rig.windParticles.geometry.getAttribute(
+            "position",
+          ) as THREE.BufferAttribute;
+          const windArr = windAttr.array as Float32Array;
+          const windBase = rig.windParticleBasePos;
+          const windPhase = rig.windParticlePhase;
+          const timeSec = now * 0.001;
+          for (let i = 0; i < windPhase.length; i++) {
+            const idx = i * 3;
+            const x = windBase[idx] + windTravel;
+            windArr[idx] = ((x + 9) % 18 + 18) % 18 - 9;
+            windArr[idx + 1] =
+              windBase[idx + 1] + Math.sin(timeSec * 2.4 + windPhase[i]) * 0.1;
+            windArr[idx + 2] =
+              windBase[idx + 2] + Math.cos(timeSec * 1.8 + windPhase[i]) * 0.06;
+          }
+          windAttr.needsUpdate = true;
+        }
+      }
       prevScrollProgress = s.scrollProgress;
       const burst = computeScrollParticleDynamics(scrollDelta, scrollEnergy, delta);
       scrollEnergy = burst.energy;
@@ -867,30 +970,29 @@ export function SpatialUniverseCanvas({
         );
       }
 
-      if (composer && bloomPass) {
-        bloomPass.enabled = bloomTargets.enabled;
-        if (bloomTargets.enabled) {
-          bloomPass.strength = THREE.MathUtils.damp(
-            bloomPass.strength,
-            bloomTargets.strength,
-            6.0,
-            delta,
-          );
-          bloomPass.radius = THREE.MathUtils.damp(
-            bloomPass.radius,
-            bloomTargets.radius,
-            6.0,
-            delta,
-          );
-          bloomPass.threshold = THREE.MathUtils.damp(
-            bloomPass.threshold,
-            bloomTargets.threshold,
-            6.0,
-            delta,
-          );
-        }
+      if (composer && bloomPass && bloomTargets.enabled) {
+        bloomPass.enabled = true;
+        bloomPass.strength = THREE.MathUtils.damp(
+          bloomPass.strength,
+          bloomTargets.strength,
+          6.0,
+          delta,
+        );
+        bloomPass.radius = THREE.MathUtils.damp(
+          bloomPass.radius,
+          bloomTargets.radius,
+          6.0,
+          delta,
+        );
+        bloomPass.threshold = THREE.MathUtils.damp(
+          bloomPass.threshold,
+          bloomTargets.threshold,
+          6.0,
+          delta,
+        );
         composer.render();
       } else {
+        if (bloomPass) bloomPass.enabled = false;
         renderer.render(scene, camera);
       }
 
