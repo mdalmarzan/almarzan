@@ -61,8 +61,3 @@ The site is hosted on [Render](https://render.com/) at https://almarzan.onrender
 - TikTok: [@md.al.marzan](https://www.tiktok.com/@md.al.marzan)
 - Facebook: [almarzanffxy](https://www.facebook.com/almarzanffxy)
 
-> _Add an email address here if you want one listed._
-
-## License
-
-> _Add a license, or state that all rights are reserved._
