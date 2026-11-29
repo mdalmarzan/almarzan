@@ -18,7 +18,9 @@ loadEnv({
   path: [path.resolve(__dirname, ".env.local"), path.resolve(__dirname, ".env")],
 });
 const PORT = Number.parseInt(process.env.PORT ?? "3001", 10);
-const HOST = process.env.HOST ?? "localhost";
+const HOST =
+  process.env.HOST ??
+  (process.env.PORT ? "0.0.0.0" : "localhost");
 const MODEL_ID = "gemini-4-hydrogen";
 
 const PORTFOLIO_SYSTEM_INSTRUCTION = `You are the architectural systems assistant inside Al Marzan's 3D spatial developer portfolio (almarzan.com, Dhaka, Bangladesh).
