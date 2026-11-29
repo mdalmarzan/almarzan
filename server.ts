@@ -17,7 +17,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({
   path: [path.resolve(__dirname, ".env.local"), path.resolve(__dirname, ".env")],
 });
-const PORT = 3001;
+const PORT = Number.parseInt(process.env.PORT ?? "3001", 10);
+const HOST = process.env.HOST ?? "localhost";
 const MODEL_ID = "gemini-4-hydrogen";
 
 const PORTFOLIO_SYSTEM_INSTRUCTION = `You are the architectural systems assistant inside Al Marzan's 3D spatial developer portfolio (almarzan.com, Dhaka, Bangladesh).
@@ -181,6 +182,7 @@ async function generateWithRetry(
 async function listenOnPort(
   server: ReturnType<typeof createHttpServer>,
   port: number,
+  host: string,
 ): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const onError = (err: NodeJS.ErrnoException) => {
@@ -196,8 +198,7 @@ async function listenOnPort(
     server.once("error", onError);
     server.once("listening", onListening);
 
-    // Bind to localhost for localhost:3001 access.
-    server.listen(port, "localhost");
+    server.listen(port, host);
   });
 }
 
@@ -482,10 +483,10 @@ async function startServer() {
     });
   }
 
-  await listenOnPort(httpServer, PORT);
+  await listenOnPort(httpServer, PORT, HOST);
 
   console.log(
-    `Spatial portfolio server listening on http://localhost:${PORT}`,
+    `Spatial portfolio server listening on http://${HOST}:${PORT}`,
   );
 }
 
