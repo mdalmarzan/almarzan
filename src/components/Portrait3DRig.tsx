@@ -74,7 +74,7 @@ function createSegmentedTickRing(
 /**
  * Lightweight Three.js holographic 3D rig that frames the portrait card with
  * gyroscopic rings, floating geometric artifacts, orbital particles, and a
- * base emitter grid. Pauses automatically when off-screen or reduced-motion.
+ * base emitter grid. Pauses automatically when off-screen.
  */
 export function Portrait3DRig({
   disabled = false,
@@ -101,11 +101,6 @@ export function Portrait3DRig({
   useEffect(() => {
     const container = hostRef.current;
     if (!container || disabled) return;
-
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (reducedMotion) return;
 
     let renderer: THREE.WebGLRenderer;
     try {

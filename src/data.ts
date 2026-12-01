@@ -249,38 +249,119 @@ export const PILLARS: [string, string, string, boolean?][] = [
   ],
 ];
 
-export const MILESTONES: [string, string, string, boolean?][] = [
-  [
-    "01",
-    "First Markup & Curiosity",
-    "Started by tearing apart layouts in HTML & CSS, fascinated by how pixels respond to code.",
-  ],
-  [
-    "02",
-    "Full Stack Systems",
-    "Moved into TypeScript, React, APIs, and databases — connecting interfaces to real persistence.",
-    true,
-  ],
-  [
-    "03",
-    "Below the Screen",
-    "Learned Linux servers, Git internals, containers, and networking to own the whole stack.",
-  ],
-  [
-    "04",
-    "AI & 3D Spatial Web",
-    "Now combining intelligent local/cloud models with interactive Three.js 3D experiences.",
-    true,
-  ],
+export interface JourneyMilestone {
+  number: string;
+  phase: string;
+  title: string;
+  description: string;
+  skills: string[];
+  state: "foundation" | "building" | "current" | "next";
+}
+
+export const MILESTONES: JourneyMilestone[] = [
+  {
+    number: "01",
+    phase: "THE START",
+    title: "Web Foundations",
+    description:
+      "HTML and CSS taught me layouts and responsive UI; JavaScript, TypeScript, and React help me turn those ideas into maintainable components.",
+    skills: ["HTML / CSS", "JavaScript", "TypeScript"],
+    state: "foundation",
+  },
+  {
+    number: "02",
+    phase: "IN PRACTICE",
+    title: "Full-Stack Building",
+    description:
+      "I connect React interfaces to Node.js APIs, databases, and deployments—and practice tracing how requests and data move through an app.",
+    skills: ["React", "Node.js", "APIs & data"],
+    state: "building",
+  },
+  {
+    number: "03",
+    phase: "CURRENT FOCUS",
+    title: "AI Engineering with Python",
+    description:
+      "I’m exploring Python, FastAPI, model APIs, and local LLMs—learning to connect models to useful features and evaluate their responses.",
+    skills: ["Python", "FastAPI", "LLM applications"],
+    state: "current",
+  },
+  {
+    number: "04",
+    phase: "NEXT HORIZON",
+    title: "Rust & Systems",
+    description:
+      "Next, I want to study Rust’s ownership and memory safety, then build small tools that deepen my understanding of performance and concurrency.",
+    skills: ["Rust", "Memory safety", "Systems"],
+    state: "next",
+  },
 ];
 
-export const CONTACTS: [string, string, string, boolean?][] = [
-  ["EMAIL", "almarzanffxy@gmail.com", "almarzanffxy@gmail.com", true],
-  ["GITHUB", "https://github.com/mdalmarzan", "https://github.com/mdalmarzan", true],
-  ["facebook", "https://www.facebook.com/almarzanffxy", "https://www.facebook.com/almarzanffxy", true],
-  ["TWITTER", "https://x.com/md_al_marzan", "https://x.com/md_al_marzan", true],
-  ["LINKEDIN", "https://linkedin.com/in/almarzan", "https://linkedin.com/in/almarzan", true],
-  ["WEBSITE", "Al Marzan", "https://almarzan.onrender.com/", true],
+export interface ContactLink {
+  id: "email" | "github" | "facebook" | "x" | "linkedin" | "instagram" | "tiktok" | "website";
+  label: string;
+  handle: string;
+  url: string;
+  mark: string;
+}
+
+export const CONTACTS: ContactLink[] = [
+  {
+    id: "email",
+    label: "EMAIL",
+    handle: "almarzanffxy@gmail.com",
+    url: "mailto:almarzanffxy@gmail.com",
+    mark: "@",
+  },
+  {
+    id: "github",
+    label: "GITHUB",
+    handle: "github.com/mdalmarzan",
+    url: "https://github.com/mdalmarzan",
+    mark: "GH",
+  },
+  {
+    id: "facebook",
+    label: "FACEBOOK",
+    handle: "facebook.com/almarzanffxy",
+    url: "https://www.facebook.com/almarzanffxy",
+    mark: "f",
+  },
+  {
+    id: "x",
+    label: "X",
+    handle: "@md_al_marzan",
+    url: "https://x.com/md_al_marzan",
+    mark: "X",
+  },
+  {
+    id: "linkedin",
+    label: "LINKEDIN",
+    handle: "linkedin.com/in/almarzan",
+    url: "https://linkedin.com/in/almarzan",
+    mark: "in",
+  },
+  {
+    id: "instagram",
+    label: "INSTAGRAM",
+    handle: "@md.al.marzan",
+    url: "https://www.instagram.com/md.al.marzan",
+    mark: "◎",
+  },
+  {
+    id: "tiktok",
+    label: "TIKTOK",
+    handle: "@md.al.marzan",
+    url: "https://www.tiktok.com/@md.al.marzan",
+    mark: "♪",
+  },
+  {
+    id: "website",
+    label: "WEBSITE",
+    handle: "almarzan.onrender.com",
+    url: "https://almarzan.onrender.com/",
+    mark: "↗",
+  },
 ];
 
 export type IntegrationCategory = "ALL" | "AI & MODELS" | "APIS & DATA" | "INFRA & WEBGL";

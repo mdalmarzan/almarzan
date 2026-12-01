@@ -122,9 +122,7 @@ export function Work3DStage({
     const container = hostRef.current;
     if (!container) return;
 
-    const reducedMotion =
-      disabled ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shouldAnimate = !disabled;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -824,16 +822,16 @@ export function Work3DStage({
     let smoothPy = 0;
 
     const renderFrame = (now: number) => {
-      if (!reducedMotion) {
+      if (shouldAnimate) {
         rafId = requestAnimationFrame(renderFrame);
       }
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      if (!isVisible && !reducedMotion) return;
+      if (!isVisible && shouldAnimate) return;
 
-      elapsed += reducedMotion ? 0 : dt;
+      elapsed += shouldAnimate ? dt : 0;
       shockRef.current *= Math.pow(0.08, dt);
       const shockVal = shockRef.current;
 
@@ -863,19 +861,19 @@ export function Work3DStage({
         shockMat.opacity = 0;
       }
 
-      updateSculpture(elapsed, reducedMotion ? 0.016 : dt, shockVal);
+      updateSculpture(elapsed, shouldAnimate ? dt : 0.016, shockVal);
 
       const arr = pAttr.array as Float32Array;
       for (let i = 0; i < particleCount; i++) {
         const m = pMeta[i];
-        m.a += (reducedMotion ? 0 : dt) * m.speed * (1 + shockVal * 1.8);
+        m.a += (shouldAnimate ? dt : 0) * m.speed * (1 + shockVal * 1.8);
         arr[i * 3] = Math.cos(m.a) * m.r;
         arr[i * 3 + 1] = m.y + Math.sin(elapsed * 1.2 + m.phase) * 0.09;
         arr[i * 3 + 2] = Math.sin(m.a) * m.r;
       }
       pAttr.needsUpdate = true;
 
-      floorGroup.rotation.z += (reducedMotion ? 0 : dt) * 0.22;
+      floorGroup.rotation.z += (shouldAnimate ? dt : 0) * 0.22;
       keyLight.position.x = -3.2 + smoothPx * 1.8;
       rimLight.position.y = -2.0 - smoothPy * 1.6;
 

@@ -1487,36 +1487,89 @@ export const Systems = ({ tiltEnabled }: { tiltEnabled: boolean }) => (
 export const Journey = ({ tiltEnabled = true }: { tiltEnabled?: boolean }) => (
   <section id="r7">
     <div className="w">
-      <div className="top">
+      <div className="top bb">
         <h2 className="h1">
-          EVOLUTION OF A
+          MY ENGINEERING
           <br />
-          DEVELOPER
+          JOURNEY
         </h2>
-        <Meta a="ROOM 07 / JOURNEY" b="ASCENDING 3D ELEVATION" />
+        <Meta a="ROOM 07 / JOURNEY" b="WEB → AI → SYSTEMS" />
       </div>
-      <Parallax3D disabled={!tiltEnabled} intensity={0.95} className="stairs-stage">
-        <div className="stairs">
-          {MILESTONES.map(([n, title, desc, on], i) => (
-            <div
-              key={n}
-              className={`st${on ? " on" : ""}`}
-              style={{ "--k": `${i * 32}px` } as CSSProperties}
-            >
-              <b>{n}</b>
-              <div>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </div>
+      <Parallax3D disabled={!tiltEnabled} intensity={0.55} className="journey-stage">
+        <div className="journey-showcase">
+          <aside className="journey-showcase__art">
+            <div className="journey-showcase__topline">
+              <span>AI / SPATIAL STUDY</span>
+              <span className="journey-showcase__live">
+                <i aria-hidden="true" />
+                LIVE WEBGL
+              </span>
             </div>
-          ))}
-          <div className="st nx" style={{ "--k": "128px" } as CSSProperties}>
-            <b>05</b>
-            <p className="m" style={{ color: "var(--uv)" }}>
-              NEXT HORIZON
+            <div className="journey-showcase__canvas">
+              <Work3DStage variant="ai" mode={0} disabled={!tiltEnabled} />
+            </div>
+            <div className="journey-showcase__caption">
+              <span>MODELS</span>
+              <span>PYTHON</span>
+              <span>THREE.JS</span>
+              <span>GLSL</span>
+            </div>
+          </aside>
+          <div className="journey-showcase__story">
+            <p className="journey-showcase__eyebrow">THE WORK BEHIND THE WORK</p>
+            <h3>Make it. Break it. Understand it.</h3>
+            <p>
+              I build to learn: start small, read the docs, test the edges, trace the bugs, and
+              improve what I made. That repetition is how I turn new tools into skills I can
+              explain and use with purpose.
+            </p>
+            <ol className="journey-work-loop" aria-label="My learning process">
+              {["BUILD", "TEST", "DEBUG", "IMPROVE"].map((step, index) => (
+                <li key={step}>
+                  <span>{step}</span>
+                  {index < 3 && <i aria-hidden="true">→</i>}
+                </li>
+              ))}
+            </ol>
+            <p className="journey-showcase__note">
+              From interface details to APIs and data flow, I’m working toward AI systems that
+              are useful, understandable, and built on solid engineering.
             </p>
           </div>
         </div>
+        <div className="journey-path">
+          {MILESTONES.map((milestone) => (
+            <article
+              key={milestone.number}
+              className={`journey-step journey-step--${milestone.state}`}
+            >
+              <div className="journey-step__header">
+                <span className="journey-step__number">{milestone.number}</span>
+                <span className="journey-step__phase">{milestone.phase}</span>
+              </div>
+              <div className="journey-step__copy">
+                <h3>{milestone.title}</h3>
+                <p>{milestone.description}</p>
+              </div>
+              <ul className="journey-step__skills" aria-label="Focus areas">
+                {milestone.skills.map((skill) => (
+                  <li key={skill}>{skill}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+        <aside className="journey-throughline">
+          <span className="journey-throughline__label">THE THREAD</span>
+          <p>
+            Build useful products first, understand the systems underneath, then bring AI into
+            real workflows. Python is my bridge into AI; Rust is my next step toward safer,
+            lower-level systems.
+          </p>
+          <span className="journey-throughline__side">
+            PARALLEL TRACK <b>THREE.JS · WEBGL · GLSL</b>
+          </span>
+        </aside>
       </Parallax3D>
     </div>
   </section>
@@ -1540,10 +1593,21 @@ export const Contact = ({ tiltEnabled }: { tiltEnabled: boolean }) => (
           </Tilt3DCard>
         </div>
         <Parallax3D disabled={!tiltEnabled} intensity={0.65} className="s7 rows ct">
-          {CONTACTS.map(([label, handle, url, hi]) => (
-            <a key={label} href={url} target="_blank" rel="noreferrer" className={hi ? "sg" : ""}>
-              <span className="m f">{label}</span>
-              <b>{handle} ↗</b>
+          {CONTACTS.map((contact) => (
+            <a
+              key={contact.id}
+              href={contact.url}
+              target={contact.id === "email" ? undefined : "_blank"}
+              rel={contact.id === "email" ? undefined : "noreferrer"}
+            >
+              <span className={`ct__mark ct__mark--${contact.id}`} aria-hidden="true">
+                {contact.mark}
+              </span>
+              <span className="ct__details">
+                <span className="ct__label m f">{contact.label}</span>
+                <b>{contact.handle}</b>
+              </span>
+              <span className="ct__arrow" aria-hidden="true">↗</span>
             </a>
           ))}
         </Parallax3D>
