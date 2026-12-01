@@ -139,19 +139,69 @@ export const FLOORS: FloorSpec[] = [
   },
 ];
 
-export const VIEWPORTS: [string, number, string][] = [
-  ["MOBILE", 36, "390 × 844"],
-  ["TABLET", 58, "768 × 1024"],
-  ["LAPTOP", 82, "1280 × 800"],
-  ["DESKTOP", 100, "1440 × 900"],
-];
+export interface SelectedWorkSpec {
+  id: string;
+  num: string;
+  variant: "ai" | "spatial";
+  eyebrow: string;
+  titleLines: string[];
+  description: string;
+  footerLeft: string;
+  footerRight: string;
+  accent: "uv" | "sg";
+  modes: [string, string, string];
+  pipeline: string[];
+  callouts: [string, string];
+  telemetry: [string, string][];
+  stackTags: string[];
+  ctaLabel: string;
+}
 
-export const NOTES: [string, string, boolean?][] = [
-  ["git rebase vs merge — mental model", "GIT / WORKFLOW", true],
-  ["pointers, stack frames & memory layout", "C / FUNDAMENTALS"],
-  ["async event loops without magic", "RUNTIME / JS", true],
-  ["branching strategies for solo devs", "GIT / OPS"],
-  ["clean data structures from scratch", "ALGORITHMS"],
+export const SELECTED_WORKS: SelectedWorkSpec[] = [
+  {
+    id: "ai-engineering",
+    num: "01",
+    variant: "ai",
+    eyebrow: "AI ENGINEERING · 3D NEURAL RIG",
+    titleLines: ["AI", "ENGINEERING"],
+    description:
+      "End-to-end LLM systems combining vector RAG pipelines, structured tool-calling agents, and hybrid cloud/local GGUF inference with deterministic schema guardrails.",
+    footerLeft: "L4 INTELLIGENCE · RAG + AGENTS",
+    footerRight: "GEMINI · OLLAMA",
+    accent: "uv",
+    modes: ["RAG PIPELINE", "TOOL AGENTS", "LOCAL GGUF"],
+    pipeline: ["INGEST", "EMBED", "REASON", "STREAM"],
+    callouts: ["VECTOR DB // 1536D", "AGENT LOOP // MCP"],
+    telemetry: [
+      ["42ms", "VECTOR LOOKUP"],
+      ["HYBRID", "CLOUD + LOCAL"],
+      ["TYPED", "TOOL SCHEMA"],
+    ],
+    stackTags: ["TypeScript", "Python", "Gemini API", "Ollama", "Embeddings"],
+    ctaLabel: "ASK AI ARCHITECT",
+  },
+  {
+    id: "spatial-webgl",
+    num: "02",
+    variant: "spatial",
+    eyebrow: "3D SPATIAL WEB · SHADER ENGINE",
+    titleLines: ["3D SPATIAL", "WEBGL ENGINE"],
+    description:
+      "Interactive 3D architectural environments built with Three.js WebGL2, procedural geometry, custom GLSL shaders, and scroll-choreographed camera rigs running at 60 FPS.",
+    footerLeft: "L5 INTERFACE · WEBGL2 + GLSL",
+    footerRight: "THREE.JS · 60 FPS",
+    accent: "sg",
+    modes: ["SOLID PBR", "WIREFRAME", "EXPLODED"],
+    pipeline: ["MESH", "GLSL", "RIG", "COMPOSITE"],
+    callouts: ["FRESNEL // SHADER", "SPLINE CAM // 60FPS"],
+    telemetry: [
+      ["60 FPS", "RENDER LOOP"],
+      ["GLSL", "CUSTOM SHADER"],
+      ["3D RIG", "ORBIT + TILT"],
+    ],
+    stackTags: ["Three.js", "WebGL2", "GLSL", "React 19", "Motion"],
+    ctaLabel: "OPEN 3D FLOOR PLAN",
+  },
 ];
 
 export const AI_TOPICS: [string, string, boolean?][] = [
@@ -225,10 +275,12 @@ export const MILESTONES: [string, string, string, boolean?][] = [
 ];
 
 export const CONTACTS: [string, string, string, boolean?][] = [
-  ["EMAIL", "hello@almarzan.com", "mailto:hello@almarzan.com", true],
-  ["GITHUB", "github.com/almarzan", "https://github.com", false],
-  ["LINKEDIN", "linkedin.com/in/almarzan", "https://linkedin.com", false],
-  ["WEBSITE", "almarzan.com", "https://almarzan.com", true],
+  ["EMAIL", "almarzanffxy@gmail.com", "almarzanffxy@gmail.com", true],
+  ["GITHUB", "https://github.com/mdalmarzan", "https://github.com/mdalmarzan", true],
+  ["facebook", "https://www.facebook.com/almarzanffxy", "https://www.facebook.com/almarzanffxy", true],
+  ["TWITTER", "https://x.com/md_al_marzan", "https://x.com/md_al_marzan", true],
+  ["LINKEDIN", "https://linkedin.com/in/almarzan", "https://linkedin.com/in/almarzan", true],
+  ["WEBSITE", "Al Marzan", "https://almarzan.onrender.com/", true],
 ];
 
 export type IntegrationCategory = "ALL" | "AI & MODELS" | "APIS & DATA" | "INFRA & WEBGL";

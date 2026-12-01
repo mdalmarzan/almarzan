@@ -1,12 +1,12 @@
 import {
-  memo,
   useEffect,
   useRef,
   useState,
   type CSSProperties,
   type FormEvent,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
-import { ArrowDown, Cpu, Send, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, Cpu, Maximize2, RotateCcw, Send, Sparkles, Trash2, X, Zap } from "lucide-react";
 import {
   AI_QUICK_PROMPTS,
   AI_TOPICS,
@@ -19,16 +19,17 @@ import {
   MILESTONES,
   NAV,
   NODES,
-  NOTES,
   PILLARS,
   PROFILE_SKILLS,
+  SELECTED_WORKS,
   TERMINAL,
-  VIEWPORTS,
   type IntegrationCategory,
 } from "../data";
 import { Parallax3D } from "./Parallax3D";
 import { Tilt3DCard } from "./Tilt3DCard";
 import { FloorPlan3D } from "./FloorPlan3D";
+import { Portrait3DRig } from "./Portrait3DRig";
+import { Work3DStage } from "./Work3DStage";
 import type { ScrollSectionId } from "../spatial/choreography";
 
 const Meta = ({ a, b }: { a: string; b: string }) => (
@@ -185,9 +186,11 @@ interface AboutProps {
 
 function ProfileIdentityCard({ tiltEnabled }: { tiltEnabled: boolean }) {
   const [dossierOpen, setDossierOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const portraitActionRef = useRef<HTMLButtonElement | null>(null);
   const dossierActionRef = useRef<HTMLButtonElement | null>(null);
   const isInitialRender = useRef(true);
+  const pointerRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     if (isInitialRender.current) {
@@ -197,14 +200,39 @@ function ProfileIdentityCard({ tiltEnabled }: { tiltEnabled: boolean }) {
     (dossierOpen ? dossierActionRef : portraitActionRef).current?.focus();
   }, [dossierOpen]);
 
+  const handleMouseMove = (e: ReactMouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    pointerRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerRef.current.y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+  };
+
+  const handleMouseLeave = () => {
+    setHovered(false);
+    pointerRef.current.x = 0;
+    pointerRef.current.y = 0;
+  };
+
   return (
-    <Tilt3DCard disabled={!tiltEnabled} maxTilt={12} depth={32}>
-      <figure className="profile-art" data-testid="profile-identity-card">
+    <Tilt3DCard disabled={!tiltEnabled} maxTilt={13} depth={36}>
+      <figure
+        className={`profile-art ${hovered ? "is-hovered" : ""}`}
+        data-testid="profile-identity-card"
+        onMouseEnter={() => setHovered(true)}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+      >
         <div className="profile-art__field" aria-hidden="true">
           <span className="profile-art__orbit profile-art__orbit--primary" />
           <span className="profile-art__orbit profile-art__orbit--secondary" />
           <span className="profile-art__pedestal" />
         </div>
+        <Portrait3DRig
+          disabled={!tiltEnabled}
+          hovered={hovered}
+          dossierOpen={dossierOpen}
+          pointerRef={pointerRef}
+        />
         <div className={`profile-art__projection ${dossierOpen ? "is-revealed" : ""}`}>
           <div className="profile-art__face profile-art__face--portrait" aria-hidden={dossierOpen}>
             <img
@@ -213,10 +241,23 @@ function ProfileIdentityCard({ tiltEnabled }: { tiltEnabled: boolean }) {
               loading="lazy"
               decoding="async"
             />
+            <div className="profile-art__holo-grid" aria-hidden="true" />
             <div className="profile-art__sheen" aria-hidden="true" />
             <div className="profile-art__scanbeam" aria-hidden="true" />
             <div className="profile-art__frame" aria-hidden="true" />
-            <span className="profile-art__badge">PROFILE / 01</span>
+            <div className="profile-art__corners" aria-hidden="true">
+              <span className="profile-art__corner profile-art__corner--tl" />
+              <span className="profile-art__corner profile-art__corner--tr" />
+              <span className="profile-art__corner profile-art__corner--bl" />
+              <span className="profile-art__corner profile-art__corner--br" />
+            </div>
+            <span className="profile-art__badge">
+              <span className="profile-art__pulse-dot" aria-hidden="true" />
+              PROFILE / 01
+            </span>
+            <span className="profile-art__depth-chip" aria-hidden="true">
+              3D RIG · ACTIVE
+            </span>
             <figcaption className="profile-art__caption">
               <span>MD AL MARZAN</span>
               <span>DHAKA · BD</span>
@@ -716,609 +757,352 @@ export function Integrations({
   );
 }
 
-type CircuitKind = "elbow" | "straight";
-
-interface CircuitTile {
-  kind: CircuitKind;
-  rotation: number;
-}
-
-const INITIAL_CIRCUIT: CircuitTile[] = [
-  { kind: "elbow", rotation: 0 },
-  { kind: "elbow", rotation: 0 },
-  { kind: "straight", rotation: 0 },
-  { kind: "elbow", rotation: 0 },
-  { kind: "elbow", rotation: 2 },
-  { kind: "straight", rotation: 0 },
-  { kind: "straight", rotation: 0 },
-  { kind: "elbow", rotation: 2 },
-  { kind: "straight", rotation: 1 },
-];
-
-interface CircuitLevel {
-  name: string;
-  objective: string;
-  tiles: CircuitTile[];
-}
-
-const CIRCUIT_LEVELS: CircuitLevel[] = [
-  {
-    name: "BOOT SEQUENCE",
-    objective: "Route the signal across the grid.",
-    tiles: INITIAL_CIRCUIT,
-  },
-  {
-    name: "DIRECT LINK",
-    objective: "Build a clean link through the center row.",
-    tiles: [
-      { kind: "elbow", rotation: 2 },
-      { kind: "straight", rotation: 0 },
-      { kind: "elbow", rotation: 3 },
-      { kind: "straight", rotation: 0 },
-      { kind: "straight", rotation: 0 },
-      { kind: "straight", rotation: 0 },
-      { kind: "elbow", rotation: 1 },
-      { kind: "elbow", rotation: 0 },
-      { kind: "elbow", rotation: 2 },
-    ],
-  },
-  {
-    name: "UPPER CIRCUIT",
-    objective: "Take the signal up and over the grid.",
-    tiles: [
-      { kind: "elbow", rotation: 3 },
-      { kind: "straight", rotation: 0 },
-      { kind: "elbow", rotation: 0 },
-      { kind: "elbow", rotation: 0 },
-      { kind: "elbow", rotation: 2 },
-      { kind: "elbow", rotation: 3 },
-      { kind: "straight", rotation: 0 },
-      { kind: "elbow", rotation: 1 },
-      { kind: "straight", rotation: 1 },
-    ],
-  },
-  {
-    name: "LOWER CIRCUIT",
-    objective: "Drop below the grid and climb to the target.",
-    tiles: [
-      { kind: "elbow", rotation: 1 },
-      { kind: "straight", rotation: 0 },
-      { kind: "elbow", rotation: 2 },
-      { kind: "elbow", rotation: 0 },
-      { kind: "elbow", rotation: 2 },
-      { kind: "elbow", rotation: 0 },
-      { kind: "elbow", rotation: 2 },
-      { kind: "straight", rotation: 0 },
-      { kind: "elbow", rotation: 0 },
-    ],
-  },
-];
-
-function getCircuitLevel(index: number): CircuitLevel {
-  const level = CIRCUIT_LEVELS[index];
-  if (!level) throw new RangeError(`Unknown circuit level: ${index + 1}`);
-  return level;
-}
-
-const CIRCUIT_DIRECTIONS = [
-  { row: -1, col: 0 },
-  { row: 0, col: 1 },
-  { row: 1, col: 0 },
-  { row: 0, col: -1 },
-];
-
-function getCircuitPorts(tile: CircuitTile): number[] {
-  const ports = tile.kind === "straight" ? [0, 2] : [0, 1];
-  return ports.map((port) => (port + tile.rotation) % 4);
-}
-
-function findCircuitRoute(tiles: CircuitTile[]): number[] {
-  const source = 3;
-  const target = 5;
-  if (!getCircuitPorts(tiles[source]).includes(3)) return [];
-
-  const previous = new Map<number, number | null>([[source, null]]);
-  const queue = [source];
-  let queueIndex = 0;
-
-  while (queueIndex < queue.length) {
-    const current = queue[queueIndex];
-    if (current === undefined) break;
-    queueIndex += 1;
-    const row = Math.floor(current / 3);
-    const col = current % 3;
-    const ports = getCircuitPorts(tiles[current]);
-
-    if (current === target && ports.includes(1)) {
-      const route: number[] = [];
-      let step: number | null = current;
-      while (step !== null) {
-        route.unshift(step);
-        step = previous.get(step) ?? null;
-      }
-      return route;
-    }
-
-    for (let direction = 0; direction < CIRCUIT_DIRECTIONS.length; direction++) {
-      if (!ports.includes(direction)) continue;
-      const nextRow = row + CIRCUIT_DIRECTIONS[direction].row;
-      const nextCol = col + CIRCUIT_DIRECTIONS[direction].col;
-      if (nextRow < 0 || nextRow > 2 || nextCol < 0 || nextCol > 2) continue;
-
-      const next = nextRow * 3 + nextCol;
-      const opposite = (direction + 2) % 4;
-      if (
-        previous.has(next) ||
-        !getCircuitPorts(tiles[next]).includes(opposite)
-      ) {
-        continue;
-      }
-      previous.set(next, current);
-      queue.push(next);
-    }
-  }
-
-  return [];
-}
-
-const SignalRouter = memo(function SignalRouter() {
-  const [levelIndex, setLevelIndex] = useState(0);
-  const level = getCircuitLevel(levelIndex);
-  const [tiles, setTiles] = useState(() => level.tiles.map((tile) => ({ ...tile })));
-  const [moves, setMoves] = useState(0);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [hasStarted, setHasStarted] = useState(false);
-  const route = findCircuitRoute(tiles);
-  const connectedTiles = new Set(route);
-  const isConnected = route.length > 0;
-  const timeLabel = `${Math.floor(elapsedSeconds / 60)
-    .toString()
-    .padStart(2, "0")}:${(elapsedSeconds % 60).toString().padStart(2, "0")}`;
-
-  useEffect(() => {
-    if (!hasStarted || isConnected) return;
-    const timerId = window.setInterval(() => {
-      setElapsedSeconds((current) => current + 1);
-    }, 1000);
-    return () => window.clearInterval(timerId);
-  }, [hasStarted, isConnected]);
-
-  const rotateTile = (index: number) => {
-    setTiles((current) =>
-      current.map((tile, tileIndex) =>
-        tileIndex === index
-          ? { ...tile, rotation: (tile.rotation + 1) % 4 }
-          : tile,
-      ),
-    );
-    setMoves((current) => current + 1);
-    setHasStarted(true);
-  };
-
-  const resetCircuit = () => {
-    setTiles(level.tiles.map((tile) => ({ ...tile })));
-    setMoves(0);
-    setElapsedSeconds(0);
-    setHasStarted(false);
-  };
-
-  const advanceLevel = () => {
-    const nextIndex = (levelIndex + 1) % CIRCUIT_LEVELS.length;
-    const nextLevel = getCircuitLevel(nextIndex);
-    setLevelIndex(nextIndex);
-    setTiles(nextLevel.tiles.map((tile) => ({ ...tile })));
-    setMoves(0);
-    setElapsedSeconds(0);
-    setHasStarted(false);
-  };
-
-  return (
-    <article
-      className="p2 circuit-project"
-      data-testid="signal-router"
-      data-level={levelIndex + 1}
-      data-completed={isConnected}
-    >
-      <div className="circuit-heading m f">
-        <span>INTERACTIVE SYSTEMS / 02</span>
-        <span>ROUTING ARCADE</span>
-      </div>
-      <div className="circuit-layout">
-        <div
-          className="circuit-board"
-          role="group"
-          aria-label="Signal routing conduit grid"
-          data-connected={isConnected}
-        >
-          <div className="circuit-endpoint circuit-endpoint--source">
-            <span className="circuit-endpoint__light" />
-            <span>SOURCE</span>
-          </div>
-          {tiles.map((tile, index) => {
-            const ports = getCircuitPorts(tile);
-            const routeIndex = route.indexOf(index);
-            const connected = connectedTiles.has(index);
-            return (
-              <button
-                key={index}
-                type="button"
-                disabled={isConnected}
-                className="circuit-conduit"
-                data-connected={connected}
-                data-kind={tile.kind}
-                aria-label={`Rotate ${tile.kind} conduit ${index + 1}, currently ${tile.rotation * 90} degrees`}
-                aria-pressed={connected}
-                onClick={() => rotateTile(index)}
-                style={{
-                  gridColumn: (index % 3) + 2,
-                  gridRow: Math.floor(index / 3) + 1,
-                }}
-              >
-                <svg viewBox="0 0 48 48" aria-hidden="true">
-                  {ports.map((direction) => {
-                    const vector = CIRCUIT_DIRECTIONS[direction];
-                    return (
-                      <line
-                        key={direction}
-                        className="circuit-wire"
-                        x1="24"
-                        y1="24"
-                        x2={24 + vector.col * 20}
-                        y2={24 + vector.row * 20}
-                      />
-                    );
-                  })}
-                  <circle className="circuit-joint" cx="24" cy="24" r="4" />
-                  <circle
-                    className="circuit-charge"
-                    cx="24"
-                    cy="24"
-                    r="2.5"
-                    style={{
-                      animationDelay: routeIndex >= 0 ? `${routeIndex * 180}ms` : "0ms",
-                    }}
-                  />
-                </svg>
-                <span className="circuit-angle">{tile.rotation * 90}°</span>
-              </button>
-            );
-          })}
-          <div className="circuit-endpoint circuit-endpoint--target">
-            <span className="circuit-endpoint__light" />
-            <span>TARGET</span>
-          </div>
-        </div>
-
-        <div className="circuit-console">
-          <p className="circuit-console__eyebrow m f">
-            SECTOR {String(levelIndex + 1).padStart(2, "0")} / {level.name}
-          </p>
-          <h3 className="circuit-console__title">SIGNAL RUN</h3>
-          <p className="circuit-console__copy">
-            {isConnected
-              ? "Clean connection. Advance to the next sector or replay this route."
-              : `${level.objective} Rotate conduits clockwise to connect SOURCE to TARGET.`}
-          </p>
-          <div
-            className={`circuit-status ${isConnected ? "is-connected" : ""}`}
-            role="status"
-            aria-live="polite"
-            data-testid="signal-router-status"
-          >
-            <span className="circuit-status__dot" />
-            {isConnected ? "ROUTE ESTABLISHED" : "SIGNAL DISCONNECTED"}
-          </div>
-          <div className="circuit-game-stats" aria-label="Game stats">
-            <div>
-              <span className="m f">MOVES</span>
-              <b data-testid="signal-router-moves">{moves}</b>
-            </div>
-            <div>
-              <span className="m f">TIME</span>
-              <b data-testid="signal-router-time">{timeLabel}</b>
-            </div>
-            <div>
-              <span className="m f">SECTOR</span>
-              <b>{String(levelIndex + 1).padStart(2, "0")}/{String(CIRCUIT_LEVELS.length).padStart(2, "0")}</b>
-            </div>
-          </div>
-          <div
-            className="circuit-level-track"
-            role="progressbar"
-            aria-label="Game progress"
-            aria-valuemin={0}
-            aria-valuemax={CIRCUIT_LEVELS.length}
-            aria-valuenow={levelIndex + (isConnected ? 1 : 0)}
-          >
-            <span
-              style={{
-                width: `${((levelIndex + (isConnected ? 1 : 0)) / CIRCUIT_LEVELS.length) * 100}%`,
-              }}
-            />
-          </div>
-          <div className="circuit-console__footer">
-            <button type="button" onClick={resetCircuit}>
-              RESTART
-            </button>
-            {isConnected && (
-              <button
-                type="button"
-                className="circuit-next-button"
-                onClick={advanceLevel}
-                data-testid="signal-router-next"
-              >
-                {levelIndex === CIRCUIT_LEVELS.length - 1 ? "PLAY AGAIN" : "NEXT SECTOR"}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-});
-
 interface WorkProps {
-  viewportIndex: number;
-  onViewportChange: (index: number) => void;
   tiltEnabled: boolean;
+  onAskAi?: (prompt: string) => void;
+  onOpenFloorPlan?: () => void;
 }
 
-const WorkCursorTrail = memo(function WorkCursorTrail() {
-  const [particles, setParticles] = useState<
-    Array<{ id: number; x: number; y: number }>
-  >([]);
-  const layerRef = useRef<HTMLDivElement | null>(null);
-  const nextId = useRef(0);
-  const lastPoint = useRef<{ x: number; y: number; time: number } | null>(null);
+export function Work({ tiltEnabled, onAskAi, onOpenFloorPlan }: WorkProps) {
+  const [activeModes, setActiveModes] = useState<Record<string, number>>({
+    "ai-engineering": 0,
+    "spatial-webgl": 0,
+  });
+  const [pulseNonces, setPulseNonces] = useState<Record<string, number>>({});
+  const [resetNonces, setResetNonces] = useState<Record<string, number>>({});
+  const [expandedWorkId, setExpandedWorkId] = useState<string | null>(null);
+
+  const handleSelectMode = (workId: string, modeIndex: number) => {
+    setActiveModes((prev) => ({ ...prev, [workId]: modeIndex }));
+  };
+
+  const triggerPulse = (workId: string) => {
+    setPulseNonces((prev) => ({ ...prev, [workId]: (prev[workId] ?? 0) + 1 }));
+  };
+
+  const triggerReset = (workId: string) => {
+    setResetNonces((prev) => ({ ...prev, [workId]: (prev[workId] ?? 0) + 1 }));
+  };
 
   useEffect(() => {
-    const layer = layerRef.current;
-    const section = layer?.closest<HTMLElement>("#r4");
-    if (!layer || !section) return;
-
-    const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
-      const bounds = section.getBoundingClientRect();
-      const x = event.clientX - bounds.left;
-      const y = event.clientY - bounds.top;
-      const now = performance.now();
-      const previous = lastPoint.current;
-      if (
-        previous &&
-        (now - previous.time < 40 || Math.hypot(x - previous.x, y - previous.y) < 7)
-      ) {
-        return;
-      }
-
-      lastPoint.current = { x, y, time: now };
-      const id = ++nextId.current;
-      setParticles((current) => [...current.slice(-11), { id, x, y }]);
+    if (!expandedWorkId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpandedWorkId(null);
     };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expandedWorkId]);
 
-    const handlePointerLeave = () => {
-      lastPoint.current = null;
-    };
-
-    section.addEventListener("pointermove", handlePointerMove, { passive: true });
-    section.addEventListener("pointerleave", handlePointerLeave);
-    return () => {
-      section.removeEventListener("pointermove", handlePointerMove);
-      section.removeEventListener("pointerleave", handlePointerLeave);
-    };
-  }, []);
+  const expandedWork = expandedWorkId
+    ? SELECTED_WORKS.find((w) => w.id === expandedWorkId) ?? null
+    : null;
 
   return (
-    <div
-      ref={layerRef}
-      data-testid="work-cursor-trail"
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
-    >
-      {particles.map(({ id, x, y }) => (
-        <span
-          key={id}
-          className="work-cursor-orb absolute"
-          style={{ left: x, top: y }}
-          onAnimationEnd={() =>
-            setParticles((current) =>
-              current.filter((particle) => particle.id !== id),
-            )
-          }
-        />
-      ))}
-    </div>
-  );
-});
-
-export function Work({ viewportIndex, onViewportChange, tiltEnabled }: WorkProps) {
-  const [label, width, dims] = VIEWPORTS[viewportIndex];
-  const [streamProgress, setStreamProgress] = useState(72);
-  const [selectedNote, setSelectedNote] = useState(0);
-
-  return (
-    <section id="r4">
+    <section id="r4" className="work3d-section">
       <div className="w">
         <div className="top bb">
           <h2 className="h1">SELECTED WORK</h2>
-          <Meta a="ROOM 04 / WORK" b="4 ENTRIES" />
+          <Meta a="ROOM 04 / WORK" b="2 ENTRIES · 3D EXHIBITION" />
         </div>
 
-        <article className="g2 pj">
-          <div className="s5">
-            <span className="num">01</span>
-            <h3 className="pt">
-              RESPONSIVE
-              <br />
-              TESTER
-            </h3>
-            <p className="d">
-              A responsive website testing experience for mobile, tablet, laptop, and desktop
-              viewports synchronized with the 3D projection rig.
-            </p>
-            <div className="chips" role="group" aria-label="Viewport presets">
-              {VIEWPORTS.map(([name], i) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={i === viewportIndex ? "on" : ""}
-                  onClick={() => onViewportChange(i)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <p className="m foot">
-              <span className="f">WEB APP · {dims}</span>
-              <span className="sg" data-testid="active-viewport-label">
-                ACTIVE: {label}
-              </span>
-            </p>
-          </div>
-          <div className="s7">
-            <Parallax3D disabled={!tiltEnabled} intensity={0.9}>
-              <Tilt3DCard disabled={!tiltEnabled} maxTilt={6} depth={14}>
-                <div className="stage">
-                  <p className="m f cap">
-                    <span>3D MULTI-DEVICE PROJECTION RIG</span>
-                    <span className="sg">{dims}</span>
-                  </p>
-                  <div className="view">
-                    <div className="dev" style={{ width: `${width}%` }}>
-                      <div className="cr">
-                        <s></s>
-                        <s></s>
-                        <s></s>
-                      </div>
-                      <div className="mk">
-                        <b>AL MARZAN // LAYOUT MATRIX</b>
-                        <p className="m mu" style={{ fontSize: 11, margin: "4px 0 0" }}>
-                          BREAKPOINT SYNC: {label}
-                        </p>
-                      </div>
-                      <div className="cards">
-                        <u>NODE_01</u>
-                        <u>NODE_02</u>
-                        <u>NODE_03</u>
-                        <u>NODE_04</u>
-                      </div>
+        <div className="work3d-list">
+          {SELECTED_WORKS.map((work, idx) => {
+            const activeMode = activeModes[work.id] ?? 0;
+            const activeModeLabel = work.modes[activeMode];
+            const isFlippedOrder = idx % 2 === 1;
+            const pulseNonce = pulseNonces[work.id] ?? 0;
+            const resetNonce = resetNonces[work.id] ?? 0;
+
+            const infoCol = (
+              <div className="s5 work3d-info-col">
+                <Tilt3DCard disabled={!tiltEnabled} maxTilt={7} depth={20}>
+                  <div className={`work3d-info work3d-info--${work.accent}`}>
+                    <div className="work3d-info__top">
+                      <span className="num">{work.num}</span>
+                      <span className="work3d-eyebrow">{work.eyebrow}</span>
                     </div>
-                  </div>
-                </div>
-              </Tilt3DCard>
-            </Parallax3D>
-          </div>
-        </article>
 
-        <SignalRouter />
+                    <h3 className="pt work3d-title">
+                      {work.titleLines.map((line, i) => (
+                        <span key={line}>
+                          {line}
+                          {i < work.titleLines.length - 1 && <br />}
+                        </span>
+                      ))}
+                    </h3>
 
-        <article className="g2 pj">
-          <div className="s6">
-            <Tilt3DCard disabled={!tiltEnabled} maxTilt={6} depth={14}>
-              <div className="box">
-                <p className="m f top">
-                  <span>PYTHON DOWNLOADER.py</span>
-                  <span>STDOUT</span>
-                </p>
-                <div style={{ marginTop: 20 }}>
-                  <p className="l">resolving source ........ ok</p>
-                  <p className="l">reading available formats ...... 1080p / 720p / audio</p>
-                  <p className="l" style={{ color: "var(--ink)" }}>
-                    {streamProgress >= 100
-                      ? "stream complete — checksum verified"
-                      : "writing stream to disk"}
-                  </p>
-                </div>
-                <div className="prog">
-                  <div className="bar">
-                    <i style={{ width: `${streamProgress}%` }}></i>
-                  </div>
-                  <b className="tabular-nums">{streamProgress}%</b>
-                </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setStreamProgress((p) => (p >= 100 ? 36 : Math.min(100, p + 28)))}
-                    className="px-3 py-1 rounded border border-white/15 bg-white/5 text-[11px] font-mono text-[#2ee59d] hover:border-[#2ee59d]/60 cursor-pointer"
-                  >
-                    {streamProgress >= 100 ? "Reset Stream" : "Step Stream"}
-                  </button>
-                </div>
-              </div>
-            </Tilt3DCard>
-          </div>
-          <div className="s6 flex flex-col justify-between">
-            <div>
-              <span className="num">03</span>
-              <h3 className="pt">
-                YOUTUBE
-                <br />
-                VIDEO
-                <br />
-                DOWNLOADER
-              </h3>
-              <p className="d">A Python-based video downloading application with adaptive stream merging.</p>
-            </div>
-            <p className="m foot">
-              <span className="f">DESKTOP TOOL · PYTHON</span>
-              <span className="sg">CLI &amp; STREAMING</span>
-            </p>
-          </div>
-        </article>
+                    <p className="d work3d-desc">{work.description}</p>
 
-        <article className="g2 pj" style={{ borderBottom: 0 }}>
-          <div className="s5">
-            <span className="num">04</span>
-            <h3 className="pt">
-              PROGRAMMING
-              <br />
-              &amp; GIT NOTES
-            </h3>
-            <p className="d">
-              A personal technical learning resource covering programming fundamentals and Git
-              branching topologies.
-            </p>
-            <p className="m foot">
-              <span className="f">DOCS · LEARNING</span>
-              <span className="sg">BRANCH #{selectedNote + 1}</span>
-            </p>
-          </div>
-          <div className="s7">
-            <Tilt3DCard disabled={!tiltEnabled} maxTilt={5} depth={14}>
-              <div className="gn">
-                <svg viewBox="0 0 80 260" aria-hidden="true">
-                  <path d="M20 20V240M20 90C20 120 56 110 56 140V170C56 195 20 185 20 210" />
-                  <circle cx="20" cy="20" r="4" />
-                  <circle cx="20" cy="90" r="4" />
-                  <circle cx="56" cy="140" r="4" />
-                  <circle cx="56" cy="170" r="4" />
-                  <circle cx="20" cy="210" r="4" />
-                </svg>
-                <div className="rows">
-                  {NOTES.map(([title, tag, hi], idx) => (
                     <div
-                      key={title}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setSelectedNote(idx)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSelectedNote(idx);
-                        }
-                      }}
-                      className={`cursor-pointer ${hi || selectedNote === idx ? "sg" : ""}`}
+                      className="work3d-pipeline"
+                      aria-label="System pipeline stages"
                     >
-                      <span className="gt">{title}</span>
-                      <span className="m f">{tag}</span>
+                      {work.pipeline.map((step, sIdx) => (
+                        <span key={step} className="work3d-pipeline__step">
+                          <i>{String(sIdx + 1).padStart(2, "0")}</i>
+                          {step}
+                        </span>
+                      ))}
                     </div>
-                  ))}
-                </div>
+
+                    <div
+                      className="chips work3d-modes"
+                      role="group"
+                      aria-label={`${work.titleLines.join(" ")} 3D render modes`}
+                    >
+                      {work.modes.map((modeName, mIdx) => (
+                        <button
+                          key={modeName}
+                          type="button"
+                          className={mIdx === activeMode ? "on" : ""}
+                          onClick={() => handleSelectMode(work.id, mIdx)}
+                        >
+                          {modeName}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="work3d-telemetry">
+                      {work.telemetry.map(([val, label]) => (
+                        <div key={label} className="work3d-telemetry__cell">
+                          <b>{val}</b>
+                          <span>{label}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="work3d-tags">
+                      {work.stackTags.map((tag) => (
+                        <span key={tag} className="work3d-tag">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="work3d-actions">
+                      <button
+                        type="button"
+                        className="work3d-cta"
+                        onClick={() => {
+                          if (work.variant === "ai") {
+                            onAskAi?.(
+                              "Explain how Al Marzan engineers RAG pipelines, tool-calling agents, and hybrid Gemini + Ollama inference.",
+                            );
+                          } else {
+                            onOpenFloorPlan?.();
+                          }
+                        }}
+                      >
+                        {work.ctaLabel} <span aria-hidden="true">↗</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="work3d-cta-secondary"
+                        onClick={() => setExpandedWorkId(work.id)}
+                      >
+                        INSPECT 3D ⤢
+                      </button>
+                    </div>
+
+                    <p className="m foot work3d-foot">
+                      <span className="f">{work.footerLeft}</span>
+                      <span className={work.accent === "uv" ? "uv" : "sg"}>
+                        {work.footerRight}
+                      </span>
+                    </p>
+                  </div>
+                </Tilt3DCard>
               </div>
-            </Tilt3DCard>
-          </div>
-        </article>
+            );
+
+            const stageCol = (
+              <div className="s7 work3d-stage-col">
+                <Parallax3D disabled={!tiltEnabled} intensity={0.95}>
+                  <Tilt3DCard disabled={!tiltEnabled} maxTilt={8} depth={24}>
+                    <div
+                      className={`work3d-stage work3d-stage--${work.accent}`}
+                      data-testid={`work-3d-stage-${work.id}`}
+                    >
+                      <div className="work3d-stage__grid" aria-hidden="true" />
+                      <div className="work3d-stage__scanbeam" aria-hidden="true" />
+                      <div className="work3d-stage__glow" aria-hidden="true" />
+                      <div className="work3d-stage__corners" aria-hidden="true">
+                        <span className="work3d-corner work3d-corner--tl" />
+                        <span className="work3d-corner work3d-corner--tr" />
+                        <span className="work3d-corner work3d-corner--bl" />
+                        <span className="work3d-corner work3d-corner--br" />
+                      </div>
+
+                      <div className="work3d-stage__hud work3d-stage__hud--top">
+                        <span className="work3d-hud-pill">
+                          <span className="work3d-hud-dot" aria-hidden="true" />
+                          LIVE 3D ART · DRAG OR CLICK
+                        </span>
+                        <span className="work3d-hud-mode">
+                          MODE: {activeModeLabel}
+                        </span>
+                      </div>
+
+                      <span className="work3d-pin work3d-pin--left" aria-hidden="true">
+                        {work.callouts[0]}
+                      </span>
+                      <span className="work3d-pin work3d-pin--right" aria-hidden="true">
+                        {work.callouts[1]}
+                      </span>
+
+                      <div className="work3d-stage__canvas-wrap">
+                        <Work3DStage
+                          variant={work.variant}
+                          mode={activeMode}
+                          disabled={!tiltEnabled}
+                          pulseNonce={pulseNonce}
+                          resetNonce={resetNonce}
+                        />
+                      </div>
+
+                      <div className="work3d-stage__hud work3d-stage__hud--bottom">
+                        <span>{work.footerLeft}</span>
+                        <div className="work3d-stage__controls">
+                          <button
+                            type="button"
+                            className="work3d-ctrl-btn"
+                            onClick={() => triggerPulse(work.id)}
+                            title="Trigger 3D energy pulse"
+                          >
+                            <Zap size={11} /> PULSE
+                          </button>
+                          <button
+                            type="button"
+                            className="work3d-ctrl-btn"
+                            onClick={() => triggerReset(work.id)}
+                            title="Reset 3D camera angle"
+                          >
+                            <RotateCcw size={11} /> RESET
+                          </button>
+                          <button
+                            type="button"
+                            className="work3d-ctrl-btn"
+                            onClick={() => setExpandedWorkId(work.id)}
+                            title="Expand 3D exhibition"
+                          >
+                            <Maximize2 size={11} /> EXPAND
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </Tilt3DCard>
+                </Parallax3D>
+              </div>
+            );
+
+            return (
+              <div key={work.id}>
+                <article
+                  className={`g2 pj work3d-entry ${isFlippedOrder ? "work3d-entry--reversed" : ""}`}
+                  style={idx === SELECTED_WORKS.length - 1 ? { borderBottom: 0 } : undefined}
+                >
+                  {isFlippedOrder ? (
+                    <>
+                      {stageCol}
+                      {infoCol}
+                    </>
+                  ) : (
+                    <>
+                      {infoCol}
+                      {stageCol}
+                    </>
+                  )}
+                </article>
+                {idx < SELECTED_WORKS.length - 1 && (
+                  <div className="work3d-spine" aria-hidden="true">
+                    <span className="work3d-spine__line" />
+                    <span className="work3d-spine__node">L4 ⇄ L5 · SPATIAL BRIDGE</span>
+                    <span className="work3d-spine__line" />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
-      <WorkCursorTrail />
+
+      {expandedWork && (
+        <div
+          className="work3d-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${expandedWork.titleLines.join(" ")} 3D Inspector`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setExpandedWorkId(null);
+          }}
+        >
+          <div className={`work3d-modal work3d-modal--${expandedWork.accent}`}>
+            <div className="work3d-modal__head">
+              <div>
+                <p className="m f" style={{ fontSize: 10 }}>
+                  {expandedWork.eyebrow}
+                </p>
+                <h3 className="pt" style={{ fontSize: "clamp(1.3rem, 2.2vw, 1.8rem)", marginTop: 4 }}>
+                  {expandedWork.titleLines.join(" ")}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="work3d-ctrl-btn"
+                  onClick={() => triggerPulse(expandedWork.id)}
+                >
+                  <Zap size={12} /> PULSE
+                </button>
+                <button
+                  type="button"
+                  className="work3d-ctrl-btn"
+                  onClick={() => triggerReset(expandedWork.id)}
+                >
+                  <RotateCcw size={12} /> RESET
+                </button>
+                <button
+                  type="button"
+                  className="work3d-ctrl-btn"
+                  onClick={() => setExpandedWorkId(null)}
+                  aria-label="Close 3D Inspector"
+                >
+                  <X size={13} /> CLOSE
+                </button>
+              </div>
+            </div>
+
+            <div className="work3d-modal__stage">
+              <div className="work3d-stage__grid" aria-hidden="true" />
+              <Work3DStage
+                variant={expandedWork.variant}
+                mode={activeModes[expandedWork.id] ?? 0}
+                disabled={!tiltEnabled}
+                pulseNonce={pulseNonces[expandedWork.id] ?? 0}
+                resetNonce={resetNonces[expandedWork.id] ?? 0}
+              />
+            </div>
+
+            <div className="work3d-modal__foot">
+              <div className="chips" style={{ marginTop: 0 }}>
+                {expandedWork.modes.map((modeName, mIdx) => (
+                  <button
+                    key={modeName}
+                    type="button"
+                    className={(activeModes[expandedWork.id] ?? 0) === mIdx ? "on" : ""}
+                    onClick={() => handleSelectMode(expandedWork.id, mIdx)}
+                  >
+                    {modeName}
+                  </button>
+                ))}
+              </div>
+              <span className="m f" style={{ fontSize: 10 }}>
+                DRAG TO ROTATE · CLICK TO PULSE · ESC TO CLOSE
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

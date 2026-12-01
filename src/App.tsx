@@ -54,7 +54,7 @@ export default function App() {
   const [activeFloor, setActiveFloor] = useState<number | null>(null);
   const [activeIntegration, setActiveIntegration] = useState<number | null>(null);
   const [explodeOverride, setExplodeOverride] = useState<number | null>(null);
-  const [viewportIndex, setViewportIndex] = useState(0);
+  const [viewportIndex] = useState(0);
   const [aiTopicIndex, setAiTopicIndex] = useState(3);
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [wireframe, setWireframe] = useState(false);
@@ -193,16 +193,25 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const handleInspectIntegrationWithAi = useCallback((integrationName: string) => {
+  const handleAskAiPrompt = useCallback((prompt: string) => {
     const el = document.getElementById("r5");
     if (el) {
       el.scrollIntoView({ behavior: "smooth" });
     }
     setExternalAiRequest((prev) => ({
-      prompt: `How does ${integrationName} fit into Al Marzan's architecture and 6-layer stack?`,
+      prompt,
       nonce: (prev?.nonce ?? 0) + 1,
     }));
   }, []);
+
+  const handleInspectIntegrationWithAi = useCallback(
+    (integrationName: string) => {
+      handleAskAiPrompt(
+        `How does ${integrationName} fit into Al Marzan's architecture and 6-layer stack?`,
+      );
+    },
+    [handleAskAiPrompt],
+  );
 
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -344,9 +353,9 @@ export default function App() {
           tiltEnabled={tiltEnabled}
         />
         <Work
-          viewportIndex={viewportIndex}
-          onViewportChange={setViewportIndex}
           tiltEnabled={tiltEnabled}
+          onAskAi={handleAskAiPrompt}
+          onOpenFloorPlan={() => setFloorPlanOpen(true)}
         />
         <Intelligence
           aiTopicIndex={aiTopicIndex}
