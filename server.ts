@@ -470,12 +470,25 @@ async function startServer() {
     // Production: serve the built frontend.
     const distDir = path.resolve(__dirname, "dist");
 
-    app.use(express.static(distDir));
+    app.use(
+      "/assets",
+      express.static(path.join(distDir, "assets"), {
+        immutable: true,
+        maxAge: "1y",
+      }),
+    );
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: 0,
+      }),
+    );
 
     app.get("/{*splat}", (_req, res) => {
       const indexHtml = path.join(distDir, "index.html");
 
       if (fs.existsSync(indexHtml)) {
+        res.setHeader("Cache-Control", "no-cache");
         res.sendFile(indexHtml);
       } else {
         res.status(404).send(

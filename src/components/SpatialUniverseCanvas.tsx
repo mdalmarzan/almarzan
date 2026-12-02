@@ -346,6 +346,8 @@ export function SpatialUniverseCanvas({
     let windTravel = 0;
     let disposed = false;
     let frameId = 0;
+    let lastRenderAt = 0;
+    const renderInterval = isLowPowerDevice || isSoftwareGl ? 1000 / 24 : 1000 / 30;
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -375,6 +377,15 @@ export function SpatialUniverseCanvas({
       if (disposed) return;
 
       const now = performance.now();
+      if (document.hidden) {
+        frameId = window.requestAnimationFrame(tick);
+        return;
+      }
+      if (!isSoftwareGl && now - lastRenderAt < renderInterval) {
+        frameId = window.requestAnimationFrame(tick);
+        return;
+      }
+      lastRenderAt = now;
       const delta = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 

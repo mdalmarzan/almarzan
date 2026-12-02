@@ -2,6 +2,8 @@ import {
   useEffect,
   useRef,
   useState,
+  lazy,
+  Suspense,
   type CSSProperties,
   type FormEvent,
   type MouseEvent as ReactMouseEvent,
@@ -27,10 +29,18 @@ import {
 } from "../data";
 import { Parallax3D } from "./Parallax3D";
 import { Tilt3DCard } from "./Tilt3DCard";
-import { FloorPlan3D } from "./FloorPlan3D";
-import { Portrait3DRig } from "./Portrait3DRig";
-import { Work3DStage } from "./Work3DStage";
 import type { ScrollSectionId } from "../spatial/choreography";
+import portraitUrl from "../assets/marzan-portrait.jpg";
+
+const FloorPlan3D = lazy(() =>
+  import("./FloorPlan3D").then((module) => ({ default: module.FloorPlan3D })),
+);
+const Portrait3DRig = lazy(() =>
+  import("./Portrait3DRig").then((module) => ({ default: module.Portrait3DRig })),
+);
+const Work3DStage = lazy(() =>
+  import("./Work3DStage").then((module) => ({ default: module.Work3DStage })),
+);
 
 const Meta = ({ a, b }: { a: string; b: string }) => (
   <p className="m f r">
@@ -227,16 +237,18 @@ function ProfileIdentityCard({ tiltEnabled }: { tiltEnabled: boolean }) {
           <span className="profile-art__orbit profile-art__orbit--secondary" />
           <span className="profile-art__pedestal" />
         </div>
-        <Portrait3DRig
-          disabled={!tiltEnabled}
-          hovered={hovered}
-          dossierOpen={dossierOpen}
-          pointerRef={pointerRef}
-        />
+        <Suspense fallback={null}>
+          <Portrait3DRig
+            disabled={!tiltEnabled}
+            hovered={hovered}
+            dossierOpen={dossierOpen}
+            pointerRef={pointerRef}
+          />
+        </Suspense>
         <div className={`profile-art__projection ${dossierOpen ? "is-revealed" : ""}`}>
           <div className="profile-art__face profile-art__face--portrait" aria-hidden={dossierOpen}>
             <img
-              src="/src/assets/marzan-portrait.jpg"
+              src={portraitUrl}
               alt="Portrait of Md Al Marzan standing outdoors in Dhaka"
               loading="lazy"
               decoding="async"
@@ -394,13 +406,15 @@ export const About = ({
           ))}
         </div>
       </div>
-      <FloorPlan3D
-        activeRoom={activeRoom}
-        scrollProgress={scrollProgress}
-        shadersEnabled={shadersEnabled}
-        onSelectRoom={onSelectRoom}
-        variant="embedded"
-      />
+      <Suspense fallback={null}>
+        <FloorPlan3D
+          activeRoom={activeRoom}
+          scrollProgress={scrollProgress}
+          shadersEnabled={shadersEnabled}
+          onSelectRoom={onSelectRoom}
+          variant="embedded"
+        />
+      </Suspense>
     </div>
   </section>
 );
@@ -951,13 +965,15 @@ export function Work({ tiltEnabled, onAskAi, onOpenFloorPlan }: WorkProps) {
                       </span>
 
                       <div className="work3d-stage__canvas-wrap">
-                        <Work3DStage
-                          variant={work.variant}
-                          mode={activeMode}
-                          disabled={!tiltEnabled}
-                          pulseNonce={pulseNonce}
-                          resetNonce={resetNonce}
-                        />
+                        <Suspense fallback={null}>
+                          <Work3DStage
+                            variant={work.variant}
+                            mode={activeMode}
+                            disabled={!tiltEnabled}
+                            pulseNonce={pulseNonce}
+                            resetNonce={resetNonce}
+                          />
+                        </Suspense>
                       </div>
 
                       <div className="work3d-stage__hud work3d-stage__hud--bottom">
@@ -1074,13 +1090,15 @@ export function Work({ tiltEnabled, onAskAi, onOpenFloorPlan }: WorkProps) {
 
             <div className="work3d-modal__stage">
               <div className="work3d-stage__grid" aria-hidden="true" />
-              <Work3DStage
-                variant={expandedWork.variant}
-                mode={activeModes[expandedWork.id] ?? 0}
-                disabled={!tiltEnabled}
-                pulseNonce={pulseNonces[expandedWork.id] ?? 0}
-                resetNonce={resetNonces[expandedWork.id] ?? 0}
-              />
+              <Suspense fallback={null}>
+                <Work3DStage
+                  variant={expandedWork.variant}
+                  mode={activeModes[expandedWork.id] ?? 0}
+                  disabled={!tiltEnabled}
+                  pulseNonce={pulseNonces[expandedWork.id] ?? 0}
+                  resetNonce={resetNonces[expandedWork.id] ?? 0}
+                />
+              </Suspense>
             </div>
 
             <div className="work3d-modal__foot">
@@ -1506,7 +1524,9 @@ export const Journey = ({ tiltEnabled = true }: { tiltEnabled?: boolean }) => (
               </span>
             </div>
             <div className="journey-showcase__canvas">
-              <Work3DStage variant="ai" mode={0} disabled={!tiltEnabled} />
+              <Suspense fallback={null}>
+                <Work3DStage variant="ai" mode={0} disabled={!tiltEnabled} />
+              </Suspense>
             </div>
             <div className="journey-showcase__caption">
               <span>MODELS</span>

@@ -20,7 +20,6 @@ import {
   Systems,
   Work,
 } from "./components/PortfolioRooms";
-import { FloorPlan3D } from "./components/FloorPlan3D";
 import { SpatialDock } from "./components/SpatialDock";
 import type { SpatialUniverseState } from "./components/SpatialUniverseCanvas";
 import {
@@ -33,6 +32,12 @@ import {
 const SpatialUniverseCanvas = lazy(() =>
   import("./components/SpatialUniverseCanvas").then((module) => ({
     default: module.SpatialUniverseCanvas,
+  })),
+);
+
+const FloorPlan3D = lazy(() =>
+  import("./components/FloorPlan3D").then((module) => ({
+    default: module.FloorPlan3D,
   })),
 );
 
@@ -67,12 +72,34 @@ export default function App() {
   const [floorPlanOpen, setFloorPlanOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
+  const [canvasReady, setCanvasReady] = useState(false);
   const lastRenderedScrollProgress = useRef(0);
   const [externalAiRequest, setExternalAiRequest] = useState<{
     prompt: string;
     nonce: number;
   } | null>(null);
   const soundscapeRef = useRef<SpatialSoundscapeEngine | null>(null);
+
+  useEffect(() => {
+    let timeoutId = 0;
+    let idleId: number | null = null;
+    const startCanvas = () => setCanvasReady(true);
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      idleId = idleWindow.requestIdleCallback(startCanvas, { timeout: 900 });
+    } else {
+      timeoutId = window.setTimeout(startCanvas, 180);
+    }
+
+    return () => {
+      if (idleId !== null) idleWindow.cancelIdleCallback?.(idleId);
+      window.clearTimeout(timeoutId);
+    };
+  }, []);
 
   useEffect(() => {
     const engine = new SpatialSoundscapeEngine();
@@ -308,13 +335,15 @@ export default function App() {
       data-shader-room={activeRoom}
       data-scroll-progress={scrollProgress.toFixed(2)}
     >
-      <Suspense fallback={null}>
-        <SpatialUniverseCanvas
-          spatialState={spatialState}
-          onSelectFloor={handleSelectFloor}
-          onSelectRoom={handleSelectRoom}
-        />
-      </Suspense>
+      {canvasReady && (
+        <Suspense fallback={null}>
+          <SpatialUniverseCanvas
+            spatialState={spatialState}
+            onSelectFloor={handleSelectFloor}
+            onSelectRoom={handleSelectRoom}
+          />
+        </Suspense>
+      )}
 
       {/* Subtle readability gradient scrim between WebGL backdrop and foreground editorial text */}
       <div
@@ -373,16 +402,18 @@ export default function App() {
 
       {floorPlanOpen && (
         <div className="fixed top-16 sm:top-auto sm:bottom-24 left-1/2 -translate-x-1/2 z-40 w-[min(780px,94vw)] max-h-[calc(100vh-190px)] sm:max-h-[calc(100vh-140px)] overflow-y-auto pointer-events-auto rounded-xl">
-          <FloorPlan3D
-            activeRoom={activeRoom}
-            scrollProgress={scrollProgress}
-            shadersEnabled={shadersEnabled}
-            onSelectRoom={(roomId) => {
-              handleSelectRoom(roomId);
-            }}
-            variant="drawer"
-            onClose={() => setFloorPlanOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <FloorPlan3D
+              activeRoom={activeRoom}
+              scrollProgress={scrollProgress}
+              shadersEnabled={shadersEnabled}
+              onSelectRoom={(roomId) => {
+                handleSelectRoom(roomId);
+              }}
+              variant="drawer"
+              onClose={() => setFloorPlanOpen(false)}
+            />
+          </Suspense>
         </div>
       )}
 
